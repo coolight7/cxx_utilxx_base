@@ -39,7 +39,9 @@ else ()
   list(PREPEND CMAKE_FIND_LIBRARY_SUFFIXES .a)
 endif ()
 
-# 平台/编译器宏 (XX_IS_*_D): 嵌套构建沿用上层判定, 独立构建本地推导
+# 平台/编译器/架构宏 (XX_*_D) 的唯一一份: 嵌套构建沿用上层判定, 独立构建本地推导,
+# 其他自研库/主程序/插件都 include 本文件 (安装后也在包目录里, 变量名
+# CXX_UTILXX_BASE_PLATFORM_MACROS)
 include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/xx_platform_macros.cmake")
 include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/xx_rpath.cmake")
 
@@ -254,6 +256,11 @@ if (CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
     INSTALL_DESTINATION "${CMAKE_INSTALL_LIBDIR}/cmake/cxx_utilxx_base"
   )
   install(FILES "${CMAKE_CURRENT_BINARY_DIR}/cxx_utilxx_baseConfig.cmake"
+    DESTINATION "${CMAKE_INSTALL_LIBDIR}/cmake/cxx_utilxx_base"
+  )
+  # 平台/编译器/架构宏推导脚本 (全项目唯一一份): 随包安装, 使用方经
+  # cxx_utilxx_baseConfig.cmake 的 CXX_UTILXX_BASE_PLATFORM_MACROS 找到它
+  install(FILES "${CMAKE_CURRENT_SOURCE_DIR}/cmake/xx_platform_macros.cmake"
     DESTINATION "${CMAKE_INSTALL_LIBDIR}/cmake/cxx_utilxx_base"
   )
 else ()

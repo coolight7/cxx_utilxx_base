@@ -35,4 +35,10 @@ set(cxx_utilxx_base_LINUX_IO_URING_SUPPORTED "@CXX_UTILXX_BASE_LINUX_IO_URING_SU
 #   pkg_check_modules(hyperscan REQUIRED IMPORTED_TARGET libhs)
 set(cxx_utilxx_base_ENABLE_HYPERSCAN "@CXX_UTILXX_BASE_ENABLE_HYPERSCAN@")
 
+# 平台/编译器/架构宏推导脚本 (全项目唯一一份, 见该文件头部注释):
+# 其他自研库与主程序不必各自维护一份, 直接 include 本变量指向的文件即可。
+# 卡在没有同仓源码目录的构建环境下, 调用方也可自己传
+# -DCXX_UTILXX_BASE_PLATFORM_MACROS=<path> 覆盖
+set(CXX_UTILXX_BASE_PLATFORM_MACROS "${CMAKE_CURRENT_LIST_DIR}/xx_platform_macros.cmake")
+
 check_required_components(cxx_utilxx_base)

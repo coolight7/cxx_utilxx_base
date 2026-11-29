@@ -16,7 +16,11 @@
 /// - 其他情况视为动态库使用方 → `dllimport`
 #pragma once
 
-#if defined(_WIN32) || defined(__CYGWIN__)
+// 平台/工具链判定统一用 XX_IS_*_D (定义见 cxx_utilxx_base 的
+// cmake/xx_platform_macros.cmake; 经 CMake 包使用本库时由目标的 INTERFACE
+// 编译定义自动给出)。纯 C ABI 头 (ffi_api.h / pluginxx/api/**) 不经过本文件,
+// 它们继续用编译器内置宏, 因为这些头必须"只有头文件就能用"。
+#if XX_IS_WIN_D
 #  if defined(CXX_UTILXX_BASE_STATIC)
 #    define UTILXX_BASE_API
 #  elif defined(CXX_UTILXX_BASE_EXPORTS)
@@ -24,7 +28,7 @@
 #  else
 #    define UTILXX_BASE_API __declspec(dllimport)
 #  endif
-#elif defined(__GNUC__) || defined(__clang__)
+#elif XX_IS_GCC_D || XX_IS_CLANG_D
 #  define UTILXX_BASE_API __attribute__((visibility("default")))
 #else
 #  define UTILXX_BASE_API
@@ -46,7 +50,7 @@
 ///
 /// - `UTILXX_BASE_DLL_IFACE_WARN_PUSH`: 保存当前告警设置并关闭 C4251/C4275
 /// - `UTILXX_BASE_DLL_IFACE_WARN_POP` : 恢复调用方的告警设置
-#if defined(_MSC_VER)
+#if XX_IS_MSVC_D
 #  define UTILXX_BASE_DLL_IFACE_WARN_PUSH \
       __pragma(warning(push)) __pragma(warning(disable : 4251 4275))
 #  define UTILXX_BASE_DLL_IFACE_WARN_POP __pragma(warning(pop))

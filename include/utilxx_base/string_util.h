@@ -27,7 +27,7 @@
 #include <utility>
 #include <vector>
 
-#ifdef _WIN32
+#if XX_IS_WIN_D
 #ifndef NOMINMAX
 #define NOMINMAX
 #endif

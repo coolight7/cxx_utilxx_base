@@ -23,7 +23,7 @@
 // 部署目标更低时头文件里标成 unavailable, 编译期直接报错
 // ("'to_chars' is unavailable: introduced in iOS 16.3")。
 // 这类目标改用下面的等价回退实现 —— 结果同样是"最短且可往返"的写法。
-#if defined(__APPLE__)                                                       \
+#if (XX_IS_MACOS_D || XX_IS_IOS_D)                                            \
     && ((defined(__ENVIRONMENT_IPHONE_OS_VERSION_MIN_REQUIRED__)             \
          && __ENVIRONMENT_IPHONE_OS_VERSION_MIN_REQUIRED__ < 160300)         \
         || (defined(__ENVIRONMENT_MAC_OS_X_VERSION_MIN_REQUIRED__)           \
