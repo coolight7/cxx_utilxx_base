@@ -300,7 +300,7 @@ public:
     // 单模式构造函数
     XXRegexStdRegex(
         const std::string& regstr,
-        unsigned int       flags           = utilxx::XXRegex::defHSFlags_normal,
+        unsigned int /*flags*/           = utilxx::XXRegex::defHSFlags_normal,
         bool               caseInsensitive = false
     ) :
         valid_(false),
@@ -328,7 +328,7 @@ public:
     // 多模式构造函数
     XXRegexStdRegex(
         const std::vector<std::string>& regstrs,
-        unsigned int                    flags           = utilxx::XXRegex::defHSFlags_normal,
+        unsigned int /*flags*/                    = utilxx::XXRegex::defHSFlags_normal,
         bool                            caseInsensitive = false
     ) :
         valid_(false),

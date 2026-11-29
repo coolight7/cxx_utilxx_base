@@ -10,6 +10,8 @@
 
 #include "utilxx_base/export.h"
 
+UTILXX_BASE_DLL_IFACE_WARN_PUSH
+
 namespace utilxx_base {
 
 /// 平台 + 版本组成的人类可读系统名 (如 "Windows 11"、"Ubuntu 24.04"、"WSL2(Ubuntu)")
@@ -76,3 +78,5 @@ UTILXX_BASE_API void resetAsyncFileIoSupported();
 [[nodiscard]] UTILXX_BASE_API std::string userHomeDir();
 
 } // namespace utilxx_base
+
+UTILXX_BASE_DLL_IFACE_WARN_POP

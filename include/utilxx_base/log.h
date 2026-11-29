@@ -15,6 +15,8 @@
 #include <thread>
 #include <vector>
 
+UTILXX_BASE_DLL_IFACE_WARN_PUSH
+
 namespace utilxx_base {
 
 /// 日志级别
@@ -327,3 +329,5 @@ UTILXX_BASE_API void signalError(std::string_view exepath);
         XX_LOG_MODULE,                                                        \
         fmt::format(str, ##__VA_ARGS__)                                       \
     ));
+
+UTILXX_BASE_DLL_IFACE_WARN_POP

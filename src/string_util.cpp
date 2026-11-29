@@ -246,7 +246,7 @@ std::tuple<bool, std::optional<std::string>> utilxx_base::autoConvertCharset(
 }
 
 std::tuple<bool, std::optional<std::string>>
-    utilxx_base::autoConvertToUtf8(std::string_view str, bool _) {
+    utilxx_base::autoConvertToUtf8(std::string_view str, bool) {
     if (str.empty()) {
         return {true, std::nullopt};
     }

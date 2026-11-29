@@ -16,6 +16,8 @@
 
 #include "utilxx_base/export.h"
 
+UTILXX_BASE_DLL_IFACE_WARN_PUSH
+
 namespace utilxx_base {
 
 /// 全局单例: 统一环境变量管理
@@ -110,3 +112,5 @@ private:
 }
 
 } // namespace utilxx_base
+
+UTILXX_BASE_DLL_IFACE_WARN_POP

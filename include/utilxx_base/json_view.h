@@ -17,6 +17,8 @@
 
 #include "simdjson.h"
 
+UTILXX_BASE_DLL_IFACE_WARN_PUSH
+
 namespace utilxx_base {
 
 class UTILXX_BASE_API JsonView {
@@ -140,3 +142,5 @@ template<>
 UTILXX_BASE_API float JsonView::get<float>() const;
 
 } // namespace utilxx_base
+
+UTILXX_BASE_DLL_IFACE_WARN_POP
