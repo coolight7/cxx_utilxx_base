@@ -60,72 +60,64 @@ bool isValidPsVersion(std::string_view version) {
 #include <sys/wait.h>
 #include <unistd.h>
 
-static std::optional<std::string>                   systemName_;
-static std::optional<bool>                          isRunningInWSL_;
 static std::optional<utilxx_base::PowerShellInfo> psInfo_;
 
-/// 上述探测结果缓存的互斥
+/// PowerShell 探测缓存互斥
 /// - 探测函数会从插件 offload 线程并发调用 (如 execute_command 探测 PowerShell),
 ///   同进程可能多实例/多调用并发进入; 无锁的 "读-判断-写" 是数据竞争 (UB)
-/// - 各缓存独立加锁: detectPowerShell 内部会调用 isRunningInWSL (另一把锁),
-///   不构成嵌套同锁的死锁
-static std::mutex systemNameMutex;
-static std::mutex wslMutex;
+/// - 这里不能用 call_once: 该缓存支持 forceRefresh 重新探测, 不是一次性初始化
+///   (系统名与 WSL 判定都是一次性的, 已改用 call_once 去掉互斥)
 static std::mutex psInfoMutex;
 
 std::string utilxx_base::getSystemName() {
-    std::lock_guard<std::mutex> lk{systemNameMutex};
-    if (systemName_.has_value()) {
-        return *systemName_;
-    }
-    std::ifstream f("/etc/os-release");
-    std::string   line, name;
-    while (std::getline(f, line)) {
-        if (line.rfind("PRETTY_NAME=", 0) == 0) {
-            // 去掉 PRETTY_NAME="..." 两侧的引号
-            name = line.substr(13);
-            if (!name.empty() && name.front() == '"') {
-                name.erase(0, 1);
+    // 一次性初始化: 探测结果按进程只取一次, 用 call_once 而不是"互斥 + optional 缓存"
+    // —— 初始化之后读路径不再碰锁
+    static std::once_flag once;
+    static std::string    name;
+    std::call_once(once, [] {
+        std::ifstream f("/etc/os-release");
+        std::string   line;
+        while (std::getline(f, line)) {
+            if (line.rfind("PRETTY_NAME=", 0) == 0) {
+                // 去掉 PRETTY_NAME="..." 两侧的引号
+                name = line.substr(13);
+                if (!name.empty() && name.front() == '"') {
+                    name.erase(0, 1);
+                }
+                if (!name.empty() && name.back() == '"') {
+                    name.pop_back();
+                }
+                break;
             }
-            if (!name.empty() && name.back() == '"') {
-                name.pop_back();
-            }
-            break;
         }
-    }
-    f.close();
-    if (!name.empty()) {
-        systemName_ = std::move(name);
-        return *systemName_;
-    }
+        f.close();
+        if (!name.empty()) {
+            return;
+        }
 
-    // 备选：uname 系统调用
-    struct utsname buf;
-    if (uname(&buf) == 0) {
-        systemName_ = fmt::format("{} {}", buf.sysname, buf.release);
-    } else {
-        systemName_ = "Linux";
-    }
-    return *systemName_;
+        // 备选：uname 系统调用
+        struct utsname buf;
+        name = (uname(&buf) == 0) ? fmt::format("{} {}", buf.sysname, buf.release) : "Linux";
+    });
+    return name;
 }
 
 bool utilxx_base::isRunningInWSL() {
-    std::lock_guard<std::mutex> lk{wslMutex};
-    if (isRunningInWSL_.has_value()) {
-        return *isRunningInWSL_;
-    }
-    // catchError: 文件系统探测失败按非 WSL 处理, 并记录日志
-    return utilxx_base::catchError<bool>(
-        [&]() -> bool {
-            isRunningInWSL_ = std::filesystem::exists("/proc/sys/fs/binfmt_misc/WSLInterop");
-            return *isRunningInWSL_;
-        },
-        [&](std::string errmsg) -> bool {
-            isRunningInWSL_ = false;
-            XX_LOGD("isRunningInWSL exception: {}", errmsg);
-            return false;
-        }
-    );
+    // 一次性判定 (同上): 探测失败按非 WSL 处理
+    static std::once_flag once;
+    static bool           inWsl = false;
+    std::call_once(once, [] {
+        inWsl = utilxx_base::catchError<bool>(
+            []() -> bool {
+                return std::filesystem::exists("/proc/sys/fs/binfmt_misc/WSLInterop");
+            },
+            [](std::string errmsg) -> bool {
+                XX_LOGD("isRunningInWSL exception: {}", errmsg);
+                return false;
+            }
+        );
+    });
+    return inWsl;
 }
 
 /// WSL/Linux 下探测 Windows 侧 PowerShell 可执行文件并获取版本号
@@ -300,34 +292,30 @@ utilxx_base::PowerShellInfo utilxx_base::detectPowerShell(bool forceRefresh) {
 #undef max
 #undef min
 
-static std::optional<std::string> systemName_;
-/// 系统名缓存互斥 (探测可能被插件 offload 线程并发调用, 无锁读改写是数据竞争)
-static std::mutex systemNameMutex;
-
 std::string utilxx_base::getSystemName() {
-    std::lock_guard<std::mutex> lk{systemNameMutex};
-    if (systemName_.has_value()) {
-        return *systemName_;
-    }
-
-    OSVERSIONINFOEXW info{};
-    info.dwOSVersionInfoSize = sizeof(info);
-    HMODULE hNtDll           = GetModuleHandleW(L"ntdll.dll");
-    if (hNtDll) {
-        typedef LONG(WINAPI * RtlGetVersionPtr)(PRTL_OSVERSIONINFOW);
-        auto RtlGetVersion = (RtlGetVersionPtr)GetProcAddress(hNtDll, "RtlGetVersion");
-        if (RtlGetVersion && RtlGetVersion((PRTL_OSVERSIONINFOW)&info) == 0) {
-            systemName_ = fmt::format(
-                "Windows {}.{} (build {})",
-                info.dwMajorVersion,
-                info.dwMinorVersion,
-                info.dwBuildNumber
-            );
-            return *systemName_;
+    // 一次性初始化 (与 Linux 分支同一做法): 初始化之后读路径不再碰锁
+    static std::once_flag once;
+    static std::string    name;
+    std::call_once(once, [] {
+        OSVERSIONINFOEXW info{};
+        info.dwOSVersionInfoSize = sizeof(info);
+        HMODULE hNtDll           = GetModuleHandleW(L"ntdll.dll");
+        if (hNtDll) {
+            typedef LONG(WINAPI * RtlGetVersionPtr)(PRTL_OSVERSIONINFOW);
+            auto RtlGetVersion = (RtlGetVersionPtr)GetProcAddress(hNtDll, "RtlGetVersion");
+            if (RtlGetVersion && RtlGetVersion((PRTL_OSVERSIONINFOW)&info) == 0) {
+                name = fmt::format(
+                    "Windows {}.{} (build {})",
+                    info.dwMajorVersion,
+                    info.dwMinorVersion,
+                    info.dwBuildNumber
+                );
+                return;
+            }
         }
-    }
-    systemName_ = "Windows";
-    return *systemName_;
+        name = "Windows";
+    });
+    return name;
 }
 
 bool utilxx_base::isRunningInWSL() {
@@ -335,7 +323,7 @@ bool utilxx_base::isRunningInWSL() {
 }
 
 static std::optional<utilxx_base::PowerShellInfo> psInfo_;
-/// PowerShell 探测缓存互斥 (见 Linux 分支同名注释)
+/// PowerShell 探测缓存互斥 (见 Linux 分支同名注释: 支持重新探测, 故保留互斥)
 static std::mutex psInfoMutex;
 
 /// Windows 下探测 PowerShell: 直接运行 `exeName -NoProfile -NonInteractive -Command
