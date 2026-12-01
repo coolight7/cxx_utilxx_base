@@ -23,6 +23,12 @@ endif ()
 
 include("${CMAKE_CURRENT_LIST_DIR}/cxx_utilxx_baseTargets.cmake")
 
+# 对外标识 (编译期常量): 本库构建时声明, 并经导出目标以 PUBLIC 编译定义传给
+# 使用方。这里把取值也导出, 供使用方核对 (例如 cxx_utilxx 会把自有的
+# -DXX_PRODUCT_NAME / -DXX_VERSION_STRING 与这里比对, 不一致直接失败)。
+set(cxx_utilxx_base_PRODUCT_NAME   "@XX_PRODUCT_NAME@")
+set(cxx_utilxx_base_VERSION_STRING "@XX_VERSION_STRING@")
+
 # 条件依赖开关 (构建信息, 供处理方核对): 开启时导出接口以目标名 PkgConfig::uring
 # 声明该依赖, 处理方须在 find_package(cxx_utilxx_base) 之前先
 #   pkg_check_modules(uring REQUIRED IMPORTED_TARGET liburing)

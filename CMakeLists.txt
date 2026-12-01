@@ -56,12 +56,16 @@ option(CXX_UTILXX_BASE_USE_BOOST_ASIO "Use Boost.Asio (define UTILXX_USE_BOOST_A
 # 在本机查找该目标, 再 find_package(cxx_utilxx_base)
 option(CXX_UTILXX_BASE_LINUX_IO_URING_SUPPORTED "Linux io_uring supported (asio file async IO)." OFF)
 
-# ===== 对外标识的产品名 (编译期常量, 使用方必须声明) =====
-# 用于 HTTP 服务端 Server 头与 HTTP/WS 客户端 User-Agent 的产品标识。
-# 不再有运行期设置接口 (旧 utilxx_base::setProductName 已删): 名字在编译期定死,
-# 因此构建本库的一方必须在这里声明它 —— 库与使用方看到的名字必须一致。
-# 只允许 RFC 9110 的 token 字符 (名字会原样进 HTTP 头)。
+# ===== 对外标识 (编译期常量, 使用方必须声明) =====
+# HTTP 服务端 Server 头与 HTTP/WS 客户端 User-Agent 的产品标识与版本号。
+# 不再有运行期设置接口 (旧 utilxx_base::setProductName 已删): 两者在编译期定死,
+# 以 **PUBLIC** 编译定义随导出目标传播给使用方 —— 同一进程里库、cxx_utilxx、
+# 主程序、插件看到的值天然一致 (使用方不必自己再声明)。
+# 使用方必须在配置本库时声明 (无默认值, 未声明/非法直接失败):
+#   -DXX_PRODUCT_NAME=<名字>       只允许 RFC 9110 token 字符 (会原样进 HTTP 头)
+#   -DXX_VERSION_STRING=<版本号>    只允许版本号字符 (字母数字与 . + -)
 set(XX_PRODUCT_NAME "" CACHE STRING "对外标识的产品名 (HTTP Server/User-Agent 前缀), 使用方必须声明")
+set(XX_VERSION_STRING "" CACHE STRING "对外标识的发布版本号 (产品名/版本号的后半段), 使用方必须声明")
 if (XX_PRODUCT_NAME STREQUAL "")
   message(FATAL_ERROR
     "[cxx_utilxx_base] 必须声明产品名: -DXX_PRODUCT_NAME=<名字>\n"
@@ -72,6 +76,17 @@ if (NOT XX_PRODUCT_NAME MATCHES "^[A-Za-z0-9!#$%&'*+.^_`|~-]+$")
   message(FATAL_ERROR
     "[cxx_utilxx_base] XX_PRODUCT_NAME='${XX_PRODUCT_NAME}' 含非法字符\n"
     "  只允许 RFC 9110 token 字符: 字母数字与 !#$%&'*+.^_`|~-")
+endif ()
+if (XX_VERSION_STRING STREQUAL "")
+  message(FATAL_ERROR
+    "[cxx_utilxx_base] 必须声明发布版本号: -DXX_VERSION_STRING=<版本号>\n"
+    "  它是编译期常量, 组成 `产品名/版本号` 标识串 (User-Agent / Server 头)\n"
+    "  例: -DXX_VERSION_STRING=1.2.3")
+endif ()
+if (NOT XX_VERSION_STRING MATCHES "^[0-9A-Za-z][0-9A-Za-z.+-]*$")
+  message(FATAL_ERROR
+    "[cxx_utilxx_base] XX_VERSION_STRING='${XX_VERSION_STRING}' 含非法字符\n"
+    "  只允许字母数字与 . + - (例: 1.2.3 / 2026.1011.0 / 1.0.0-rc1)")
 endif ()
 
 # 库产物安装目录: 嵌套构建时由 superbuild 传入 (与上层库同目录, 便于
@@ -127,7 +142,6 @@ set(_CXX_UTILXX_BASE_SOURCES
   src/regex.cpp
   src/string_util.cpp
   src/system.cpp
-  src/version.cpp
 )
 
 # ===== 目标: 静态 + 动态同时产出 =====
@@ -215,8 +229,12 @@ foreach (_t ${_CXX_UTILXX_BASE_TARGETS})
     ASIO_HAS_STD_INVOKE_RESULT=1
     BOOST_PROCESS_USE_STD_FS=1
   )
-  # 产品名 (编译期常量): 只有本库源码需要 (使用方调导出函数), 所以是 PRIVATE
-  target_compile_definitions(${_t} PRIVATE "XX_PRODUCT_NAME=\"${XX_PRODUCT_NAME}\"")
+  # 对外标识 (产品名 / 版本号): 编译期常量, 本库与使用方必须拿到同一套值,
+  # 因此作为 PUBLIC 编译定义随导出目标传播
+  target_compile_definitions(${_t} PUBLIC
+    "XX_PRODUCT_NAME=\"${XX_PRODUCT_NAME}\""
+    "XX_VERSION_STRING=\"${XX_VERSION_STRING}\""
+  )
   if (CXX_UTILXX_BASE_USE_BOOST_ASIO)
     target_compile_definitions(${_t} PUBLIC UTILXX_USE_BOOST_ASIO=1)
   endif ()
