@@ -322,7 +322,7 @@ std::u16string utilxx_base::utf8ToUtf16(std::string_view str) {
         }
         if (false == isOk || codePoint < minValue || codePoint > 0x10FFFF
             || (codePoint >= 0xD800 && codePoint <= 0xDFFF)) {
-            // 非法序列或非最短编码：只吃掉一个字节，后面的继续按正常流程解
+            // 非法序列或非最短编码：只拦截一个字节，后面的继续按正常流程解
             result.push_back(0xFFFD);
             ++i;
             continue;

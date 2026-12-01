@@ -7,7 +7,7 @@
 ///   其余异常一律按错误处理 (asio `operation_aborted` 记为超时, 消息前缀 "timeout: ");
 /// - 主程序如有自己的控制流异常 (例如外部引擎的取消/中断异常), 可用
 ///   [setExtraExceptionClassifier] 注册追加识别回调, 使这类异常在**本库被调用的
-///   路径上**(http/ws 等) 同样按控制流向上传播, 而不是被当成错误吞掉。
+///   路径上**(http/ws 等) 同样按控制流向上传播, 而不是被当成错误忽略。
 ///
 /// 使用方式: 在 catch 块内调用 `catchError<T>(func, onError)`,
 /// 控制流异常默认原样重抛 (传 onRethrow 时交给它处理)。
@@ -61,7 +61,7 @@ struct ExceptionClassification {
 /// - 返回 true 表示该异常属于控制流, 且已填好 `out`; false 表示不是本回调关心的类型
 using ExtraExceptionClassifier = bool (*)(ExceptionClassification& out) noexcept;
 
-/// 追加分类回调的进程级槽位 (主程序注册一次即可)
+/// 追加分类回调的进程级插槽 (主程序注册一次即可)
 inline std::atomic<ExtraExceptionClassifier>& extraClassifierSlot() noexcept {
     static std::atomic<ExtraExceptionClassifier> slot{nullptr};
     return slot;
@@ -134,7 +134,7 @@ inline ExceptionClassification classifyCurrentException() noexcept {
     return res;
 }
 
-/// catchError 的实现骨架 (分类器由调用方注入, 见 [catchError])
+/// catchError 的实现结构 (分类器由调用方注入, 见 [catchError])
 template<
     typename T = void,
     typename Classifier,
@@ -201,7 +201,7 @@ T catchError(Func&& func, OnError&& onError, OnRethrow&& onRethrow = nullptr) {
     );
 }
 
-/// 协程版 [catchError] 的实现骨架 (分类器由调用方注入)
+/// 协程版 [catchError] 的实现结构 (分类器由调用方注入)
 template<
     typename T = void,
     typename Classifier,

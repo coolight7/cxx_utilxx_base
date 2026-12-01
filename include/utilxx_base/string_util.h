@@ -405,7 +405,7 @@ using IgnoreCaseSet = std::unordered_set<std::string, IgnoreCaseHash, IgnoreCase
 ///   过短编码头 (0xC0/0xC1)、非最短编码序列 (0xE0 0x80..、0xF0 0x80..)、
 ///   序列中途出现非延续字节、末尾被截断的多字节序列
 /// - 合法的多字节序列与 ASCII 原样保留; 非法序列只替换为一个 U+FFFD,
-///   且其后紧跟的合法字符 (如 ASCII) 不会被吞掉
+///   且其后紧跟的合法字符 (如 ASCII) 不会被忽略
 /// - `return` true 表示输入含非法序列且已被修复, false 表示输入本就合法未做修改
 [[nodiscard]] inline constexpr bool utf8Repair(std::string& str) {
     constexpr char kReplacement[] = {'\xEF', '\xBF', '\xBD'}; // U+FFFD 的 UTF-8 编码
@@ -430,7 +430,7 @@ using IgnoreCaseSet = std::unordered_set<std::string, IgnoreCaseHash, IgnoreCase
 
         if (utf8IsContinuationChar(byte)) {
             // 孤立延续字节: 一个 maximal subpart 只含这一个字节,
-            // 后续字节可能是新的合法序列前导, 不能一并吞掉
+            // 后续字节可能是新的合法序列前导, 不能一并忽略
             result.append(kReplacement, 3);
             ++i;
             continue;

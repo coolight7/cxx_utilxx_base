@@ -11,7 +11,7 @@
 /// - 未声明时**编译期直接报错**: 没有隐藏默认值, 也不会退化成库名
 /// - 两者组成对外标识串 (见 [productToken]), 用于 HTTP 服务端 `Server` 头、
 ///   HTTP 客户端 `User-Agent` 与 WS 客户端 `User-Agent` 等
-/// - 区分: 此处为软件发行版本, 与插件 ABI 契约版本 (`PLUGINXX_API_VERSION`) 无关
+/// - 区分: 此处为软件发行版本, 与插件 ABI 约定版本 (`PLUGINXX_API_VERSION`) 无关
 
 #ifndef XX_VERSION_STRING
 #error "XX_VERSION_STRING 未定义: 构建依赖链时须声明发布版本号 (CMake 变量 XX_VERSION_STRING)"

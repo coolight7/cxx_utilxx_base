@@ -23,7 +23,7 @@ include/utilxx_base/    基础件 (命名空间 utilxx_base)
   log.h  json.h  json_view.h  string_util.h  env.h  system.h
   container_util.h  hash.h  lru_cache.h  path_sanitize.h  stream.h
   async_mutex.h  asio_error.h  exception.h  version.h
-include/utilxx/         跨库共享契约与文本工具 (命名空间 utilxx)
+include/utilxx/         跨库共享约定与文本工具 (命名空间 utilxx)
   cancel.h              CancelToken / CancelTokenPtr / SignalCancelToken / CanceledException
   async_offload.h       offloadAsync / offloadCancellableAsync / asyncWithTimeout
   aho_corasick.h        AhoCorasick (多模式串扫描/剔除)
