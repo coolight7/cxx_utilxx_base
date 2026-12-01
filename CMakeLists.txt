@@ -56,6 +56,24 @@ option(CXX_UTILXX_BASE_USE_BOOST_ASIO "Use Boost.Asio (define UTILXX_USE_BOOST_A
 # 在本机查找该目标, 再 find_package(cxx_utilxx_base)
 option(CXX_UTILXX_BASE_LINUX_IO_URING_SUPPORTED "Linux io_uring supported (asio file async IO)." OFF)
 
+# ===== 对外标识的产品名 (编译期常量, 使用方必须声明) =====
+# 用于 HTTP 服务端 Server 头与 HTTP/WS 客户端 User-Agent 的产品标识。
+# 不再有运行期设置接口 (旧 utilxx_base::setProductName 已删): 名字在编译期定死,
+# 因此构建本库的一方必须在这里声明它 —— 库与使用方看到的名字必须一致。
+# 只允许 RFC 9110 的 token 字符 (名字会原样进 HTTP 头)。
+set(XX_PRODUCT_NAME "" CACHE STRING "对外标识的产品名 (HTTP Server/User-Agent 前缀), 使用方必须声明")
+if (XX_PRODUCT_NAME STREQUAL "")
+  message(FATAL_ERROR
+    "[cxx_utilxx_base] 必须声明产品名: -DXX_PRODUCT_NAME=<名字>\n"
+    "  它是编译期常量, 决定 Server / User-Agent 里的产品标识 (没有运行期 setter)\n"
+    "  例: -DXX_PRODUCT_NAME=Agentxx")
+endif ()
+if (NOT XX_PRODUCT_NAME MATCHES "^[A-Za-z0-9!#$%&'*+.^_`|~-]+$")
+  message(FATAL_ERROR
+    "[cxx_utilxx_base] XX_PRODUCT_NAME='${XX_PRODUCT_NAME}' 含非法字符\n"
+    "  只允许 RFC 9110 token 字符: 字母数字与 !#$%&'*+.^_`|~-")
+endif ()
+
 # 库产物安装目录: 嵌套构建时由 superbuild 传入 (与上层库同目录, 便于
 # 统一管理运行期搜索路径); 独立构建时随标准库目录
 if (NOT DEFINED XX_EXEC_INSTALL_PREFIX)
@@ -197,6 +215,8 @@ foreach (_t ${_CXX_UTILXX_BASE_TARGETS})
     ASIO_HAS_STD_INVOKE_RESULT=1
     BOOST_PROCESS_USE_STD_FS=1
   )
+  # 产品名 (编译期常量): 只有本库源码需要 (使用方调导出函数), 所以是 PRIVATE
+  target_compile_definitions(${_t} PRIVATE "XX_PRODUCT_NAME=\"${XX_PRODUCT_NAME}\"")
   if (CXX_UTILXX_BASE_USE_BOOST_ASIO)
     target_compile_definitions(${_t} PUBLIC UTILXX_USE_BOOST_ASIO=1)
   endif ()

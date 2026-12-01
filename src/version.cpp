@@ -1,54 +1,30 @@
 /// 产品名与对外标识串 (见 utilxx_base/version.h)
+///
+/// 产品名来自构建期宏 `XX_PRODUCT_NAME` (由 CMake 变量 `XX_PRODUCT_NAME` 注入),
+/// 是编译期常量, 没有运行期存储, 因此本文件不需要互斥量。
 
 #include "utilxx_base/version.h"
 
-#include <mutex>
+#ifndef XX_PRODUCT_NAME
+#error "XX_PRODUCT_NAME 未定义: 构建 cxx_utilxx_base 必须声明产品名 (见 CMakeLists.txt)"
+#endif
+
 #include <string>
 
 namespace {
 
-/// 产品名存储 (进程级, 受互斥保护)
-/// - 用函数内静态量: 避免静态初始化顺序问题, 首次使用时构造
-std::string& productNameStorage() {
-    static std::string storage{std::string{utilxx_base::kDefaultProductName}};
-    return storage;
-}
-
-std::mutex& productNameMutex() {
-    static std::mutex mutex;
-    return mutex;
-}
-
-/// 全为空白视为未设置
-bool isBlank(std::string_view text) {
-    for (char c : text) {
-        if (c != ' ' && c != '\t' && c != '\r' && c != '\n') {
-            return false;
-        }
-    }
-    return true;
-}
+/// 编译期产品名 (CMake 保证非空且只含 RFC 9110 token 字符)
+constexpr std::string_view kProductName = XX_PRODUCT_NAME;
 
 } // namespace
 
-void utilxx_base::setProductName(std::string_view name) {
-    std::lock_guard<std::mutex> lock{productNameMutex()};
-    if (name.empty() || isBlank(name)) {
-        productNameStorage().assign(kDefaultProductName);
-        return;
-    }
-    productNameStorage().assign(name);
-}
-
 std::string utilxx_base::productName() {
-    std::lock_guard<std::mutex> lock{productNameMutex()};
-    return productNameStorage();
+    return std::string{kProductName};
 }
 
 std::string utilxx_base::productToken() {
     // 一次分配拼好 product = 产品名 "/" 版本号
-    std::lock_guard<std::mutex> lock{productNameMutex()};
-    std::string                 token = productNameStorage();
+    std::string token{kProductName};
     token.push_back('/');
     token.append(kVersion);
     return token;

@@ -50,6 +50,13 @@ target_link_libraries(your_target PRIVATE cxx_utilxx_base_static)  # 或 cxx_uti
 
 - 产物命名: Release `libcxx_utilxx_base.so` / `libcxx_utilxx_base_static.a`,
   Debug 追加 `d` → `libcxx_utilxx_based.so` / `libcxx_utilxx_base_staticd.a`
+- **必须声明产品名** `XX_PRODUCT_NAME` (编译期常量, **无默认值**): 顶层 superbuild
+  与独立构建都要在配置时传 `-DXX_PRODUCT_NAME=Agentxx`。它决定 HTTP 服务端
+  `Server` 头与 HTTP/WS 客户端 `User-Agent` 里的产品标识 (见
+  `utilxx_base::productToken`); 未声明时**配置期直接失败**, 值只允许 RFC 9110
+  token 字符。本库已不再提供 `utilxx_base::setProductName` —— 名字在编译期定死,
+  避免"谁先调用谁生效"的隐式全局状态; 重新构建本库后要用同一个名字重新构建
+  使用方 (同一进程里库与使用方的标识必须一致)
 - 可选特性由 CMake 开关控制: `CXX_UTILXX_BASE_ENABLE_CHARSET` (iconv/uchardet 字符编码)、
   `CXX_UTILXX_BASE_ENABLE_HYPERSCAN` (正则加速, 关闭时用 std::regex)、
   `CXX_UTILXX_BASE_USE_BOOST_ASIO`、`CXX_UTILXX_BASE_LINUX_IO_URING_SUPPORTED`
