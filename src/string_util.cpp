@@ -212,13 +212,12 @@ std::tuple<bool, std::optional<std::string>> utilxx_base::autoConvertCharset(
                     item_ptr = &(shiftItemIt->second);
                 }
 
-                if (str.size() < defShortStringLength) {
-                    // 短字符串容易不准确，需要检查utf8有效性
-                    if (*item_ptr == std::string_view{"UTF-8"}) {
-                        if (haveCheckUtf8 || false == utilxx_base::utf8GetLengthCheckAvail(str)) {
-                            haveCheckUtf8 = true;
-                            continue;
-                        }
+                if (*item_ptr == std::string_view{"UTF-8"}) {
+                    // 判成 UTF-8 时必须验一遍字节: 不合法就换下一个候选,
+                    // 否则 UTF-8 -> UTF-8 不改字节, 非法序列会被当成转换成功
+                    if (haveCheckUtf8 || false == utilxx_base::utf8GetLengthCheckAvail(str)) {
+                        haveCheckUtf8 = true;
+                        continue;
                     }
                 }
                 selected_enc = *item_ptr;
@@ -233,6 +232,12 @@ std::tuple<bool, std::optional<std::string>> utilxx_base::autoConvertCharset(
             selected_enc = "GB18030";
         } else {
             selected_enc = detected_candidates[0];
+            // 判成 UTF-8 但内容不合法: 按本地编码再试 (UTF-8 -> UTF-8 不改字节,
+            // 原样返回等于把非法序列当成转换成功)
+            if (utilxx_base::isIgnoreCaseEqual(selected_enc, "UTF-8")
+                && 0 == utilxx_base::utf8GetLengthCheckAvail(str)) {
+                selected_enc = "GB18030";
+            }
         }
     }
 
@@ -250,8 +255,23 @@ std::tuple<bool, std::optional<std::string>>
     if (str.empty()) {
         return {true, std::nullopt};
     }
+    // 已经是合法 UTF-8: 原样返回 (再猜一次可能把正确文本按本地编码改坏)
+    if (utilxx_base::utf8GetLengthCheckAvail(str) > 0) {
+        return {true, std::nullopt};
+    }
     std::string encoding;
-    return autoConvertCharset(str, encoding, "UTF-8");
+    auto [ok, result] = autoConvertCharset(str, encoding, "UTF-8");
+    if (!ok) {
+        return {false, std::nullopt};
+    }
+    // 转换结果再验一次: 源编码名就是 UTF-8, 或 iconv 把非法序列直接丢掉时,
+    // 转换会"成功"但输出仍然不是合法 UTF-8。这种情况必须报失败,
+    // 否则调用方会把非法字节当成正常文本继续用 (模型请求里就会出现非法编码)。
+    const std::string_view out = result.has_value() ? std::string_view{*result} : str;
+    if (utilxx_base::utf8GetLengthCheckAvail(out) == 0) {
+        return {false, std::nullopt};
+    }
+    return {true, result};
 }
 
 bool utilxx_base::autoConvertToUtf8(std::string& str) {

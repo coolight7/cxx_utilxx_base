@@ -657,6 +657,11 @@ inline void normalizeLfToCrlf(std::string& text) {
     std::string_view targetEncoding
 );
 
+/// 自动识别编码并转成 UTF-8 (返回新文本)
+/// - `return` <是否成功, 转换后的文本>: 第二项为 nullopt 表示"输入本来就是合法 UTF-8,
+///   不需要转换"
+/// - 输入已是合法 UTF-8 时不动它; 判定不出或转出来仍不合法时报失败,
+///   **不会**把非法字节当成功返回 (调用方需要自己取 repair 之类的方式兜底)
 [[nodiscard]] UTILXX_BASE_API std::tuple<bool, std::optional<std::string>>
     autoConvertToUtf8(std::string_view str, bool _);
 
@@ -670,6 +675,8 @@ inline void normalizeLfToCrlf(std::string& text) {
 
 UTILXX_BASE_API bool autoConvertToUtf8(std::string& str);
 
+/// 保证文本是合法 UTF-8: 已经是就不动, 不是就自动识别转换
+/// - 转换失败时文本**不变**并返回 false, 由调用方决定丢弃、按代码页重试还是 repair
 [[nodiscard]] UTILXX_BASE_API std::string autoTryConvertToUtf8(std::string_view str);
 
 /// UTF-8 转 UTF-16 (Dart 的字符串是 UTF-16 码元序列，算法移植按码元处理)
