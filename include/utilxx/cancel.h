@@ -183,7 +183,7 @@ public:
         }
         {
             std::lock_guard<std::mutex> lk(childrenMu_);
-            // 顺手剪除已失效的子令牌 (长期存活的父令牌不会无限增长)
+            // 同时剪除已失效的子令牌 (长期存活的父令牌不会无限增长)
             children_.erase(
                 std::remove_if(
                     children_.begin(),
