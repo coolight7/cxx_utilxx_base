@@ -675,6 +675,14 @@ inline void normalizeLfToCrlf(std::string& text) {
 
 UTILXX_BASE_API bool autoConvertToUtf8(std::string& str);
 
+/// 保证文本是合法 UTF-8: 先按 [autoConvertToUtf8] 自动识别转换, 转换不出时用
+/// [utf8Repair] 把坏字节换成 U+FFFD
+///
+/// 用在系统错误文本 (`e.what()` / `ec.message()`) 与日志这类必须是合法 UTF-8 的地方。
+/// - `return` true 表示文本本来就合法或转换成功; false 表示转换不出、由 [utf8Repair]
+///   替换了坏字节 (内容可能读不准, 但不会再是坏字节)
+UTILXX_BASE_API bool autoConvertToUtf8WithFix(std::string& str);
+
 /// 保证文本是合法 UTF-8: 已经是就不动, 不是就自动识别转换
 /// - 转换失败时文本**不变**并返回 false, 由调用方决定丢弃、按代码页重试还是 repair
 [[nodiscard]] UTILXX_BASE_API std::string autoTryConvertToUtf8(std::string_view str);

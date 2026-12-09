@@ -293,6 +293,18 @@ std::string utilxx_base::autoTryConvertToUtf8(std::string_view str) {
     return std::string{str};
 }
 
+bool utilxx_base::autoConvertToUtf8WithFix(std::string& str) {
+    if (str.empty()) {
+        return true;
+    }
+    if (utilxx_base::autoConvertToUtf8(str)) {
+        return true;
+    }
+    // 判定不出编码: 把坏字节换成 U+FFFD, 保证结果一定是合法 UTF-8
+    (void)utilxx_base::utf8Repair(str);
+    return false;
+}
+
 std::u16string utilxx_base::utf8ToUtf16(std::string_view str) {
     std::u16string result{};
     result.reserve(str.size());
