@@ -40,7 +40,7 @@ public:
         if (err != HS_SUCCESS) {
             // compile_err 仅在 HS_COMPILER_ERROR 时非空, 其余错误需判空避免空指针解引用
             XX_LOGE(
-                "Hyperscan编译正则失败: {} | {}",
+                "Hyperscan failed to compile regex: {} | {}",
                 compile_err ? compile_err->message : "(unknown error)",
                 regstr
             );
@@ -51,7 +51,7 @@ public:
         // 创建扫描缓冲区
         err = hs_alloc_scratch(hs_db, &hs_scratch);
         if (err != HS_SUCCESS) {
-            XX_LOGE("创建Hyperscan扫描缓冲区失败");
+            XX_LOGE("failed to create the Hyperscan scan buffer");
             hs_free_database(hs_db);
             hs_db = nullptr;
             return;
@@ -93,7 +93,7 @@ public:
         if (err != HS_SUCCESS) {
             // compile_err 仅在 HS_COMPILER_ERROR 时非空, 其余错误需判空避免空指针解引用
             XX_LOGE(
-                "Hyperscan编译正则失败: {} | {}",
+                "Hyperscan failed to compile regex: {} | {}",
                 compile_err ? compile_err->message : "(unknown error)",
                 regstrs.size()
             );
@@ -104,7 +104,7 @@ public:
         // 创建扫描缓冲区
         err = hs_alloc_scratch(hs_db, &hs_scratch);
         if (err != HS_SUCCESS) {
-            XX_LOGE("创建Hyperscan扫描缓冲区失败");
+            XX_LOGE("failed to create the Hyperscan scan buffer");
             hs_free_database(hs_db);
             hs_db = nullptr;
             return;
@@ -195,7 +195,7 @@ public:
             &results
         );
         if (err != HS_SUCCESS && err != HS_SCAN_TERMINATED) {
-            XX_LOGE("Hyperscan扫描失败");
+            XX_LOGE("Hyperscan scan failed");
             return false;
         }
 
@@ -319,7 +319,7 @@ public:
                 return true;
             },
             [&](std::string errmsg) -> bool {
-                XX_LOGE("Regex编译失败: {} | {}", errmsg, regstr);
+                XX_LOGE("Regex failed to compile: {} | {}", errmsg, regstr);
                 return false;
             }
         );
@@ -346,7 +346,7 @@ public:
                     return true;
                 },
                 [&](std::string errmsg) -> bool {
-                    XX_LOGE("Regex编译失败: {} | {}", errmsg, str);
+                    XX_LOGE("Regex failed to compile: {} | {}", errmsg, str);
                     return false;
                 }
             );

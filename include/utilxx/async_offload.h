@@ -29,7 +29,7 @@
 ///               if (cancel_flag.load(std::memory_order_acquire)) {
 ///                   throw utilxx::CanceledException("listing canceled");
 ///               }
-///               // ... process entry
+///               // ... 处理条目
 ///           }
 ///           return result;
 ///       }
