@@ -14,9 +14,11 @@
 #include <set>
 #include <vector>
 
+// uchardet 候选里优先采用的常见编码
+// - UTF-8 在交给 uchardet 之前已按"字节本身合法 UTF-8 就按 UTF-8"判过, 不放在这里
 const utilxx_base::IgnoreCaseSet g_encoding_priorities = {
-    "UTF-8",
     "UTF-16",
+    "UTF-32",
     "GB2312",
     "GBK",
     "GB18030",
@@ -42,20 +44,30 @@ static const thread_local struct ChardetHolder {
     }
 } g_chardetHandle;
 
-// BOM 判断UTF16编码
+// 按开头的 BOM 判断编码 (UTF-32 / UTF-16 / UTF-8)
 static std::string detectUtfBom(std::string_view str) {
     if (str.size() < 2) {
-        // UTF16 BOM至少2字节，长度不足直接返回
+        // BOM至少2字节，长度不足直接返回
         return "";
     }
     const unsigned char* bom = reinterpret_cast<const unsigned char*>(str.data());
-    if (bom[0] == 0xFF && bom[1] == 0xFE) {
+    // UTF-32 的 BOM 要先于 UTF-16 判: FF FE 00 00 的前两字节和 UTF-16LE 一样
+    if (str.size() >= 4 && bom[0] == 0xFF && bom[1] == 0xFE && bom[2] == 0x00
+        && bom[3] == 0x00) {
+        // UTF-32LE BOM (0xFF 0xFE 0x00 0x00)
+        return "UTF-32LE";
+    } else if (str.size() >= 4 && bom[0] == 0x00 && bom[1] == 0x00 && bom[2] == 0xFE
+               && bom[3] == 0xFF) {
+        // UTF-32BE BOM (0x00 0x00 0xFE 0xFF)
+        return "UTF-32BE";
+    } else if (bom[0] == 0xFF && bom[1] == 0xFE) {
         // UTF-16LE BOM (0xFF 0xFE)
         return "UTF-16LE";
     } else if (bom[0] == 0xFE && bom[1] == 0xFF) {
         // UTF-16BE BOM (0xFE 0xFF)
         return "UTF-16BE";
     } else if (str.size() >= 3 && bom[0] == 0xEF && bom[1] == 0xBB && bom[2] == 0xBF) {
+        // UTF-8 BOM (0xEF 0xBB 0xBF)
         return "UTF-8";
     }
     // 无BOM，返回空
@@ -69,11 +81,22 @@ static std::vector<std::string> getIconvCandidateEncodings(std::string_view src_
     }
     std::string enc{src_encoding};
     // UTF-16LE，Windows默认
-    if (enc == "UTF-16LE" || enc == "UTF16LE" || enc == "UTF-16") {
+    if (utilxx_base::isIgnoreCaseEqual(enc, "UTF-16LE")
+        || utilxx_base::isIgnoreCaseEqual(enc, "UTF16LE")
+        || utilxx_base::isIgnoreCaseEqual(enc, "UTF-16")) {
         candidates = {"UTF-16LE", "UCS-2LE", "UTF16LE"};
-    } else if (enc == "UTF-16BE" || enc == "UTF16BE") {
+    } else if (utilxx_base::isIgnoreCaseEqual(enc, "UTF-16BE")
+               || utilxx_base::isIgnoreCaseEqual(enc, "UTF16BE")) {
         // UTF-16BE
         candidates = {"UTF-16BE", "UCS-2BE", "UTF16BE"};
+    } else if (utilxx_base::isIgnoreCaseEqual(enc, "UTF-32LE")
+               || utilxx_base::isIgnoreCaseEqual(enc, "UTF32LE")) {
+        // UTF-32LE
+        candidates = {"UTF-32LE", "UCS-4LE", "UTF32LE"};
+    } else if (utilxx_base::isIgnoreCaseEqual(enc, "UTF-32BE")
+               || utilxx_base::isIgnoreCaseEqual(enc, "UTF32BE")) {
+        // UTF-32BE
+        candidates = {"UTF-32BE", "UCS-4BE", "UTF32BE"};
     } else {
         // 其他编码
         candidates.push_back(enc);
@@ -210,8 +233,7 @@ std::tuple<bool, std::optional<std::string>> utilxx_base::autoConvertCharset(
 
     std::string selected_enc;
     {
-        bool haveCheckUtf8 = false;
-        // detected_candidates 中可能出现多次 utf8
+        // 走到 uchardet 时输入已经不是合法 UTF-8 (上面先判过), 只可能在常见编码里挑一个
         for (const auto& item : detected_candidates) {
             if (g_encoding_priorities.contains(item)) {
                 auto item_ptr = &item;
@@ -219,15 +241,6 @@ std::tuple<bool, std::optional<std::string>> utilxx_base::autoConvertCharset(
                 auto shiftItemIt = g_encoding_shift.find(item);
                 if (shiftItemIt != g_encoding_shift.end()) {
                     item_ptr = &(shiftItemIt->second);
-                }
-
-                if (*item_ptr == std::string_view{"UTF-8"}) {
-                    // 判成 UTF-8 时必须验一遍字节: 不合法就换下一个候选,
-                    // 否则 UTF-8 -> UTF-8 不改字节, 非法序列会被当成转换成功
-                    if (haveCheckUtf8 || false == utilxx_base::utf8GetLengthCheckAvail(str)) {
-                        haveCheckUtf8 = true;
-                        continue;
-                    }
                 }
                 selected_enc = *item_ptr;
                 break;
@@ -251,7 +264,7 @@ std::tuple<bool, std::optional<std::string>> utilxx_base::autoConvertCharset(
     }
 
     encoding = selected_enc;
-    if (encoding == "UTF-16") {
+    if (utilxx_base::isIgnoreCaseEqual(encoding, "UTF-16")) {
         // 通用UTF-16, 强制转为UTF-16LE，适配Windows
         encoding = "UTF-16LE";
     }
