@@ -651,6 +651,11 @@ inline void normalizeLfToCrlf(std::string& text) {
     std::string_view targetEncoding
 );
 
+/// 自动识别文本的字符编码并转换到 [targetEncoding]
+/// - 输入本身是合法 UTF-8 时直接按 UTF-8 处理, 不看 uchardet 的候选
+///   (uchardet 的候选要乘上语言模型的置信度过阈值, 混合文字可能给不出 UTF-8 候选)
+/// - [encoding] 写出识别到的编码
+/// - `return` <是否成功, 转换后的文本>: 输入已是 [targetEncoding] 时第二项为 nullopt
 [[nodiscard]] UTILXX_BASE_API std::tuple<bool, std::optional<std::string>> autoConvertCharset(
     std::string_view str,
     std::string&     encoding,

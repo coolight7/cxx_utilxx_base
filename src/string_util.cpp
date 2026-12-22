@@ -173,6 +173,15 @@ std::tuple<bool, std::optional<std::string>> utilxx_base::autoConvertCharset(
         }
     }
 
+    // 已是合法 UTF-8 就直接按 UTF-8 处理, 不再交给 uchardet 猜
+    // - uchardet 的 UTF-8 候选要乘上语言模型的置信度过阈值才给出;
+    //   混合多种文字与 ASCII 的文本 (如中文 + 日文片假名 + 全角符号) 所有语言模型都不够阈值,
+    //   候选里就没有 UTF-8, 再按候选里的单字节编码转就会把合法 UTF-8 改成乱码
+    if (utilxx_base::utf8GetLengthCheckAvail(str) > 0) {
+        encoding = "UTF-8";
+        return utilxx_base::convertCharset(str, encoding, targetEncoding);
+    }
+
     // uchardet检测
     uchardet_reset(g_chardetHandle.handle);
     int ret = uchardet_handle_data(g_chardetHandle.handle, str.data(), str.size());
