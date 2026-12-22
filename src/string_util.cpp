@@ -2,7 +2,6 @@
 #include "boost/beast/core/detail/base64.hpp"
 // 用 <uchardet.h>: 安装树给的是 include/uchardet, 源码树给的是 uchardet/src,
 // 两种布局下这个写法都能命中 (写成 "uchardet/uchardet.h" 只在安装树里成立)
-#include <uchardet.h>
 #include <algorithm>
 #include <cerrno>
 #include <cstdint>
@@ -12,6 +11,7 @@
 #include <map>
 #include <mutex>
 #include <set>
+#include <uchardet.h>
 #include <vector>
 
 // uchardet 候选里优先采用的常见编码
@@ -26,6 +26,7 @@ const utilxx_base::IgnoreCaseSet g_encoding_priorities = {
 const utilxx_base::IgnoreCaseMap<std::string> g_encoding_shift = {
     {"UTF8",   "UTF-8"  },
     {"UTF16",  "UTF-16" },
+    {"UTF32",  "UTF-32" },
     {"GB2312", "GB18030"},
     {"GBK",    "GB18030"},
 };
@@ -52,8 +53,7 @@ static std::string detectUtfBom(std::string_view str) {
     }
     const unsigned char* bom = reinterpret_cast<const unsigned char*>(str.data());
     // UTF-32 的 BOM 要先于 UTF-16 判: FF FE 00 00 的前两字节和 UTF-16LE 一样
-    if (str.size() >= 4 && bom[0] == 0xFF && bom[1] == 0xFE && bom[2] == 0x00
-        && bom[3] == 0x00) {
+    if (str.size() >= 4 && bom[0] == 0xFF && bom[1] == 0xFE && bom[2] == 0x00 && bom[3] == 0x00) {
         // UTF-32LE BOM (0xFF 0xFE 0x00 0x00)
         return "UTF-32LE";
     } else if (str.size() >= 4 && bom[0] == 0x00 && bom[1] == 0x00 && bom[2] == 0xFE
@@ -123,8 +123,8 @@ std::tuple<bool, std::optional<std::string>> utilxx_base::convertCharset(
     }
 
     // 遍历候选编码，逐个尝试
-    auto target_enc = fmt::format("{}//TRANSLIT//IGNORE", utilxx_base::toUpper(targetEncoding));
-    iconv_t cd      = (iconv_t)-1;
+    auto    target_enc = fmt::format("{}//TRANSLIT//IGNORE", utilxx_base::toUpper(targetEncoding));
+    iconv_t cd         = (iconv_t)-1;
     // 记录实际使用的成功编码名
     std::string used_src_enc;
     for (const auto& enc : candidate_encs) {
