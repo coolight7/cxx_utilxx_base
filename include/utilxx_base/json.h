@@ -22,7 +22,7 @@
 
 #include "utilxx_base/export.h"
 
-UTILXX_BASE_DLL_IFACE_WARN_PUSH
+UTILXX_BASE_DLL_INTERFACE_WARN_PUSH
 
 /// C++26 静态反射 (P2996) 特性检测
 /// - 仅当编译器真正启用反射时才为 1 (需同时满足: <meta> 可用 + 反射宏已定义,
@@ -549,4 +549,4 @@ inline T reflectFromJson(const Json& j) {
 
 } // namespace utilxx_base
 
-UTILXX_BASE_DLL_IFACE_WARN_POP
+UTILXX_BASE_DLL_INTERFACE_WARN_POP

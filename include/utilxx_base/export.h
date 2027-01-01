@@ -43,18 +43,18 @@
 ///
 /// 用法 (成对, 包住头文件里的声明部分):
 /// ```cpp
-/// UTILXX_BASE_DLL_IFACE_WARN_PUSH
+/// UTILXX_BASE_DLL_INTERFACE_WARN_PUSH
 /// // ...导出的类/结构体...
-/// UTILXX_BASE_DLL_IFACE_WARN_POP
+/// UTILXX_BASE_DLL_INTERFACE_WARN_POP
 /// ```
 ///
-/// - `UTILXX_BASE_DLL_IFACE_WARN_PUSH`: 保存当前告警设置并关闭 C4251/C4275
-/// - `UTILXX_BASE_DLL_IFACE_WARN_POP` : 恢复调用方的告警设置
+/// - `UTILXX_BASE_DLL_INTERFACE_WARN_PUSH`: 保存当前告警设置并关闭 C4251/C4275
+/// - `UTILXX_BASE_DLL_INTERFACE_WARN_POP` : 恢复调用方的告警设置
 #if XX_IS_MSVC_D
-#  define UTILXX_BASE_DLL_IFACE_WARN_PUSH \
+#  define UTILXX_BASE_DLL_INTERFACE_WARN_PUSH \
       __pragma(warning(push)) __pragma(warning(disable : 4251 4275))
-#  define UTILXX_BASE_DLL_IFACE_WARN_POP __pragma(warning(pop))
+#  define UTILXX_BASE_DLL_INTERFACE_WARN_POP __pragma(warning(pop))
 #else
-#  define UTILXX_BASE_DLL_IFACE_WARN_PUSH
-#  define UTILXX_BASE_DLL_IFACE_WARN_POP
+#  define UTILXX_BASE_DLL_INTERFACE_WARN_PUSH
+#  define UTILXX_BASE_DLL_INTERFACE_WARN_POP
 #endif

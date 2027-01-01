@@ -15,7 +15,7 @@
 #include <thread>
 #include <vector>
 
-UTILXX_BASE_DLL_IFACE_WARN_PUSH
+UTILXX_BASE_DLL_INTERFACE_WARN_PUSH
 
 namespace utilxx_base {
 
@@ -330,4 +330,4 @@ UTILXX_BASE_API void signalError(std::string_view exepath);
         fmt::format(str, ##__VA_ARGS__)                                       \
     ));
 
-UTILXX_BASE_DLL_IFACE_WARN_POP
+UTILXX_BASE_DLL_INTERFACE_WARN_POP

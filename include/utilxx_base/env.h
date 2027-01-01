@@ -16,7 +16,7 @@
 
 #include "utilxx_base/export.h"
 
-UTILXX_BASE_DLL_IFACE_WARN_PUSH
+UTILXX_BASE_DLL_INTERFACE_WARN_PUSH
 
 namespace utilxx_base {
 
@@ -113,4 +113,4 @@ private:
 
 } // namespace utilxx_base
 
-UTILXX_BASE_DLL_IFACE_WARN_POP
+UTILXX_BASE_DLL_INTERFACE_WARN_POP
