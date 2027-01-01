@@ -2,6 +2,7 @@
 
 #include <ctime>
 #include <iostream>
+#include <new>
 #include <optional>
 #include <string_view>
 #include <utility>
@@ -155,12 +156,33 @@ void ThreadedLogSink::flush() {
 // LogDispatcher
 // ---------------------------------------------------------------------------
 
+namespace {
+
+/// 有人登记过 sink 或模块级别时置位
+///
+/// 没人登记时日志没有接收方, xxLogPrint 直接丢弃即可, 不必先建派发器。
+/// 插件动态库各自静态链一份 utilxx_base, 那里从不登记 sink: 以前每个 DSO 都会
+/// 建出一个故意不析构的派发器, DSO 卸载后那块内存就变成不可达泄漏。
+std::atomic<bool> g_dispatcherInUse{false};
+
+/// 派发器的存放位置 (静态存储 + placement new, 不走堆)
+///
+/// 派发器故意不析构 (原因见 [LogDispatcher::instance]), 但也不该占着堆:
+/// 插件动态库卸载后它的静态变量随之不可访问, 堆上的对象就算泄漏。放在这里
+/// 跟着动态库的映射一起消失, 就没有这块内存了。
+///
+/// 这张表只能有一份, 由 instance() 里的静态初始化保证 (线程安全)。
+alignas(LogDispatcher) unsigned char g_dispatcherStorage[sizeof(LogDispatcher)];
+
+} // namespace
+
 LogDispatcher& LogDispatcher::instance() {
     // 故意不析构: 进程退出阶段仍可能有后台线程/游离协程打日志
     // (典型: 静态对象销毁后, detached 协程清理自己的栈), 析构过的派发器会让它们
     // 读写已释放的接收器表 —— 实测 ASan 报 heap-use-after-free。
-    // 泄漏的仅这一个对象 (含一个已停止的工作线程), 进程退出即回收。
-    static LogDispatcher* inst = new LogDispatcher();
+    // 放在静态存储里而不调用析构函数: 既不拆对象, 也不占堆 (见 g_dispatcherStorage)。
+    static LogDispatcher* inst
+        = new (static_cast<void*>(g_dispatcherStorage)) LogDispatcher();
     return *inst;
 }
 
@@ -169,14 +191,17 @@ LogDispatcher::~LogDispatcher() {
 }
 
 void LogDispatcher::addSink(std::shared_ptr<LogSink> sink) {
+    g_dispatcherInUse.store(true, std::memory_order_release);
     std::lock_guard<std::mutex> lock(mutex_);
     auto                        cur  = sinks_.load(std::memory_order_acquire);
     auto                        next = std::make_shared<SinkList>();
-    next->reserve(cur->size() + 1);
+    next->reserve((cur ? cur->size() : 0) + 1);
     // 顺带清理已释放的 sink
-    for (const auto& wp : *cur) {
-        if (!wp.expired()) {
-            next->push_back(wp);
+    if (cur) {
+        for (const auto& wp : *cur) {
+            if (!wp.expired()) {
+                next->push_back(wp);
+            }
         }
     }
     next->push_back(std::move(sink));
@@ -185,14 +210,22 @@ void LogDispatcher::addSink(std::shared_ptr<LogSink> sink) {
 
 void LogDispatcher::removeSink(const std::shared_ptr<LogSink>& sink) {
     std::lock_guard<std::mutex> lock(mutex_);
-    auto                        cur  = sinks_.load(std::memory_order_acquire);
-    auto                        next = std::make_shared<SinkList>();
+    auto                        cur = sinks_.load(std::memory_order_acquire);
+    if (!cur) {
+        return;
+    }
+    auto next = std::make_shared<SinkList>();
     next->reserve(cur->size());
     for (const auto& wp : *cur) {
         auto sp = wp.lock();
         if (sp && sp != sink) {
             next->push_back(wp);
         }
+    }
+    // 表空了就放掉 (存空指针): 没人用的时候不留一块空表
+    if (next->empty()) {
+        sinks_.store(nullptr, std::memory_order_release);
+        return;
     }
     sinks_.store(std::move(next), std::memory_order_release);
 }
@@ -201,6 +234,12 @@ void LogDispatcher::dispatch(LogLevel level, std::string_view module, std::strin
     // 按模块级别过滤 (计划 OBS-5): 最低代价的检查放在最前面, 被过滤的日志
     // 连 LogEntry 都不构造
     if (filteredByModuleLevel(module, level)) {
+        return;
+    }
+    // 无锁加载快照 (copy-on-write); 多线程并发 dispatch 互不阻塞
+    // 没有 sink 时直接返回: 后面还要构 LogEntry, 没必要
+    auto snapshot = sinks_.load(std::memory_order_acquire);
+    if (!snapshot || snapshot->empty()) {
         return;
     }
     auto entry = std::make_shared<const LogEntry>(LogEntry{
@@ -213,8 +252,6 @@ void LogDispatcher::dispatch(LogLevel level, std::string_view module, std::strin
         std::string{module},
         std::move(message),
     });
-    // 无锁加载快照 (copy-on-write); 多线程并发 dispatch 互不阻塞
-    auto snapshot = sinks_.load(std::memory_order_acquire);
     for (const auto& wp : *snapshot) {
         if (auto sp = wp.lock()) {
             sp->enqueue(entry);
@@ -246,6 +283,7 @@ void LogDispatcher::setModuleLevel(std::string_view modulePrefix, LogLevel minLe
     if (modulePrefix.empty()) {
         return;
     }
+    g_dispatcherInUse.store(true, std::memory_order_release);
     std::lock_guard<std::mutex> lock(mutex_);
     auto                        cur  = moduleLevels_.load(std::memory_order_acquire);
     auto                        next = std::make_shared<ModuleLevelList>();
@@ -263,7 +301,7 @@ void LogDispatcher::setModuleLevel(std::string_view modulePrefix, LogLevel minLe
 
 void LogDispatcher::clearModuleLevels() {
     std::lock_guard<std::mutex> lock(mutex_);
-    moduleLevels_.store(std::make_shared<const ModuleLevelList>(), std::memory_order_release);
+    moduleLevels_.store(nullptr, std::memory_order_release);
 }
 
 size_t LogDispatcher::moduleLevelCount() const {
@@ -273,6 +311,9 @@ size_t LogDispatcher::moduleLevelCount() const {
 
 void LogDispatcher::flush() {
     auto snapshot = sinks_.load(std::memory_order_acquire);
+    if (!snapshot) {
+        return;
+    }
     for (const auto& wp : *snapshot) {
         if (auto sp = wp.lock()) {
             sp->flush();
@@ -281,10 +322,16 @@ void LogDispatcher::flush() {
 }
 
 void xxLogPrint(LogLevel level, std::string message) {
+    if (!g_dispatcherInUse.load(std::memory_order_acquire)) {
+        return;
+    }
     LogDispatcher::instance().dispatch(level, std::string_view{}, std::move(message));
 }
 
 void xxLogPrint(LogLevel level, std::string_view module, std::string message) {
+    if (!g_dispatcherInUse.load(std::memory_order_acquire)) {
+        return;
+    }
     LogDispatcher::instance().dispatch(level, module, std::move(message));
 }
 

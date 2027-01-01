@@ -232,8 +232,9 @@ private:
     };
     using ModuleLevelList = std::vector<ModuleLevel>;
 
-    LogDispatcher() :
-        sinks_(std::make_shared<const SinkList>()) {}
+    /// sink 表与模块级别表都是 copy-on-write: 没有内容时存空指针,
+    /// 不长期占着一块空表 (插件动态库卸载时这也算一块泄漏)
+    LogDispatcher() = default;
 
     /// 该模块是否应被丢弃 (最长前缀匹配; 未命中返回 false = 不过滤)
     bool filteredByModuleLevel(std::string_view module, LogLevel level) const;
